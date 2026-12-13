@@ -1,0 +1,38 @@
+name: Kore Copilot checks
+on:
+  push:
+    branches: [feat/kore-copilot-mvp]
+    paths:
+      - 'projects/kore-copilot/**'
+      - '.github/workflows/kore-copilot.yml'
+  pull_request:
+    paths:
+      - 'projects/kore-copilot/**'
+      - '.github/workflows/kore-copilot.yml'
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: projects/kore-copilot
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Python sources
+        run: python3 -m py_compile app.py core.py install.py test_core.py
+      - name: Unit tests
+        run: python3 -m unittest discover -v
+      - name: Isolated installation and rollback
+        shell: bash
+        run: |
+          export XDG_DATA_HOME="$(mktemp -d)"
+          python3 install.py --dry-run
+          test ! -e "$XDG_DATA_HOME/kore-copilot"
+          python3 install.py --apply
+          python3 install.py --apply
+          test -f "$XDG_DATA_HOME/kore-copilot/app.py"
+          python3 install.py --uninstall
+          test ! -e "$XDG_DATA_HOME/kore-copilot"
+          test ! -e "$XDG_DATA_HOME/applications/io.github.koresolucoes.Copilot.desktop"
